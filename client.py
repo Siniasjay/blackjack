@@ -4,7 +4,6 @@ import os
 import random
 import socket
 import threading
-import time
 
 BANNER = r"""
 ====================================================
@@ -17,6 +16,7 @@ BANNER = r"""
          ★ 21 點單人 / 多人連線對戰系統 ★
 ====================================================
 """
+
 
 class BlackjackClient:
     def __init__(self, address):
@@ -62,48 +62,60 @@ class BlackjackClient:
 
         self.clear_screen()
         mode_str = "單人模式" if state["mode"] == "solo" else f"多人房間 (房號: {state['room_id']})"
-        print("=" * 56)
+        print("=" * 68)
         print(f" 【{mode_str}】  玩家暱稱：{self.nickname}")
-        print("=" * 56)
+        print("=" * 68)
         print(f" 莊家手牌 (點數: {state['dealer_score']})")
         print(self.render_cards(state['dealer_hand']))
-        print("-" * 56)
+        print("-" * 68)
 
+        show_ready = (state["mode"] == "multi" and state["status"] in ("waiting", "game_over"))
         for p in state['players']:
+            ready_tag = (" [已準備]" if p.get("ready") else " [未準備]") if show_ready else ""
             turn_tag = " ◀ [目前輪到此玩家]" if p['is_turn'] else ""
             result_tag = f" 【結果: {p['result']}】" if p['result'] else ""
-            print(f" 玩家：{p['name']} (點數: {p['score']}){turn_tag}{result_tag}")
+            chips = p.get('chips', 1000)
+            bet = p.get('bet', 100)
+            print(f" 玩家：{p['name']}{ready_tag} | 籌碼: {chips} | 下注: {bet} | 點數: {p['score']}{turn_tag}{result_tag}")
             print(self.render_cards(p['hand']))
-            print("-" * 56)
+            print("-" * 68)
 
         print(f" 系統訊息: {state['message']}")
         if self.last_error:
             print(f" 提示警告: {self.last_error}")
             self.last_error = ""
-        print("=" * 56)
+        print("=" * 68)
 
-        if state['status'] == 'waiting':
-            print("等待中！輸入 start 開始發牌 / rules 規則 / menu 回大廳 > ", end="", flush=True)
-        elif state['status'] == 'game_over':
-            print("本局結束！輸入 new 開新局 / rules 規則 / menu 回大廳 > ", end="", flush=True)
+        if state["mode"] == "multi" and state["status"] in ("waiting", "game_over"):
+            print("準備階段！bet <金額> 改注 / ready 準備或取消 / rules 規則 / menu 回大廳 > ", end="", flush=True)
+        elif state["status"] == "waiting":
+            print("等待中！bet <金額> 下注 / start 開始 / rules 規則 / menu 回大廳 > ", end="", flush=True)
+        elif state["status"] == "game_over":
+            print("本局結束！bet <金額> 改注 / new 開新局 / rules 規則 / menu 回大廳 > ", end="", flush=True)
         else:
-            print("指令 (hit 要牌 / stand 停牌 / rules 規則 / menu 回大廳) > ", end="", flush=True)
+            print("指令 (hit / stand / double 雙倍 / surrender 投降 / rules / menu) > ", end="", flush=True)
 
     def show_rules(self):
         self.viewing_rules = True
         self.clear_screen()
-        print("=" * 56)
-        print("                  【 21 點遊戲規則 】")
-        print("=" * 56)
-        print("1. 目標：讓手中牌的總點數盡量接近 21 點，但不可超過。")
-        print("2. 點數計算：")
-        print("   - 2 ~ 10：依牌面數字計算；J、Q、K 均算作 10 點。")
-        print("   - A：可算作 11 點或 1 點（超過 21 點時自動轉為 1 點）。")
-        print("3. 補牌與行動限制：")
-        print("   - hit  ：向莊家再要一張牌。")
-        print("   - stand：停止要牌（注意：玩家與莊家未滿 17 點皆不可停牌）。")
-        print("   - 多人模式中，所有玩家依序行動完畢後，莊家才會統一補牌結算。")
-        print("=" * 56)
+        print("=" * 68)
+        print("                      【 21 點進階遊戲規則 】")
+        print("=" * 68)
+        print("1. 目標：讓手牌總點數盡量接近 21 點，超過則爆牌。")
+        print("2. 點數：2~10 依牌面；J/Q/K 為 10 點；A 可算 11 或 1 點。")
+        print("3. 籌碼與下注：")
+        print("   - 初始籌碼 1000，每局預設下注 100，開局前可輸入 bet <金額> 調整。")
+        print("   - 籌碼歸零時，可預先設定下局注碼（上限 500），開新局自動補 500 救濟金。")
+        print("4. 多人準備機制：")
+        print("   - 多人房間須輸入 ready 切換準備狀態，全員 [已準備] 後自動發牌。")
+        print("5. 行動指令：")
+        print("   - hit       ：向莊家再要一張牌。")
+        print("   - stand     ：停止要牌（玩家與莊家未滿 17 點不可停牌）。")
+        print("   - double    ：雙倍下注（限前 2 張牌且籌碼足夠，強制補 1 張即停牌）。")
+        print("   - surrender ：投降（限前 2 張牌，結束本局並退回一半下注籌碼）。")
+        print("6. 特殊賠率：")
+        print("   - 一般勝 1 倍 / 天生 21 點 (Blackjack) 1.5 倍 / 過五關 2 倍。")
+        print("=" * 68)
         input("\n按 Enter 鍵返回...")
         self.viewing_rules = False
 
@@ -144,39 +156,50 @@ class BlackjackClient:
             self.event.set()
 
     def join_room_menu(self):
-        """向伺服器查詢目前可加入的多人房間"""
-        self.event.clear()
-        self.send_action({"action": "list_rooms"})
-        self.event.wait(timeout=2.0)
+        """向伺服器查詢目前可加入的多人房間（支援按 r 刷新與失敗自動重整）"""
+        while self.running:
+            self.event.clear()
+            self.send_action({"action": "list_rooms"})
+            self.event.wait(timeout=2.0)
 
-        self.clear_screen()
-        print("=" * 56)
-        print("               【 多人模式 - 房間列表 】")
-        print("=" * 56)
-        if not self.room_list:
-            print(" 目前沒有等待中的多人房間，請返回大廳建立新房間！")
+            if not self.running:
+                return
+
+            self.clear_screen()
             print("=" * 56)
-            input("\n按 Enter 返回大廳...")
-            return
+            print("               【 多人模式 - 房間列表 】")
+            print("=" * 56)
+            if not self.room_list:
+                print(" 目前沒有任何多人房間，可輸入 r 刷新或返回大廳建立新房間！")
+                print("=" * 56)
+                cmd = input("輸入 r 刷新列表 / 直接按 Enter 返回大廳: ").strip().lower()
+                if cmd == "r":
+                    continue
+                return
 
-        print(f" {'房號':<8} | {'房主':<12} | {'人數':<8} | {'狀態'}")
-        print("-" * 56)
-        for r in self.room_list:
-            print(f" {r['room_id']:<8} | {r['host']:<12} | {r['count']}/4 人   | {r['status']}")
-        print("=" * 56)
+            print(f" {'房號':<8} | {'房主':<12} | {'人數':<8} | {'狀態'}")
+            print("-" * 56)
+            for r in self.room_list:
+                print(f" {r['room_id']:<8} | {r['host']:<12} | {r['count']}/4 人   | {r['status']}")
+            print("=" * 56)
 
-        rid = input("請輸入要加入的房號 (直接按 Enter 返回大廳): ").strip()
-        if not rid:
-            return
+            rid = input("請輸入要加入的房號 (輸入 r 刷新 / 直接按 Enter 返回大廳): ").strip()
+            if not self.running or not rid:
+                return
+            if rid.lower() == "r":
+                continue
 
-        self.last_error = ""
-        self.event.clear()
-        self.send_action({"action": "join_room", "room_id": rid, "name": self.nickname})
-        self.event.wait(timeout=2.0)
-
-        if not self.in_room and self.last_error:
-            input(f"\n加入失敗：{self.last_error} (按 Enter 返回)...")
             self.last_error = ""
+            self.event.clear()
+            self.send_action({"action": "join_room", "room_id": rid, "name": self.nickname})
+            self.event.wait(timeout=2.0)
+
+            if self.in_room:
+                return
+
+            if self.last_error:
+                input(f"\n加入失敗：{self.last_error} (按 Enter 重新整理列表)...")
+                self.last_error = ""
 
     def room_loop(self):
         """在房間內的輸入互動迴圈"""
@@ -199,7 +222,14 @@ class BlackjackClient:
             elif cmd == "quit":
                 self.running = False
                 break
-            elif cmd in ("start", "hit", "stand", "new"):
+            elif cmd == "bet" or cmd.startswith("bet "):
+                parts = cmd.split()
+                if len(parts) == 2 and parts[1].isdigit() and int(parts[1]) > 0:
+                    self.send_action({"action": "bet", "amount": int(parts[1])})
+                else:
+                    self.last_error = "下注格式錯誤，請輸入正整數，例如：bet 200"
+                    self.print_board()
+            elif cmd in ("ready", "start", "hit", "stand", "double", "surrender", "new"):
                 self.send_action({"action": cmd})
             else:
                 self.last_error = f"無效指令 '{cmd}'"
@@ -258,21 +288,22 @@ class BlackjackClient:
         t.start()
 
         try:
-         self.lobby_loop()
+            self.lobby_loop()
         finally:
-         self.running = False
-         try:
-             self.sock.shutdown(socket.SHUT_RDWR)
-         except OSError:
-             pass
-         self.sock.close()
-         t.join(timeout=0.5)
-         if not t.is_alive():
-             try:
-                 self.sock_file.close()
-             except OSError:
-                 pass
-         print("已離開遊戲，連線已關閉。")
+            self.running = False
+            try:
+                self.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            self.sock.close()
+            t.join(timeout=0.5)
+            if not t.is_alive():
+                try:
+                    self.sock_file.close()
+                except OSError:
+                    pass
+            print("已離開遊戲，連線已關閉。")
+
 
 def main():
     parser = argparse.ArgumentParser(description='Multiplayer Blackjack client')
@@ -282,6 +313,7 @@ def main():
 
     client = BlackjackClient((args.host, args.p))
     client.start()
+
 
 if __name__ == '__main__':
     main()

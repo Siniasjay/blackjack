@@ -6,10 +6,12 @@ from blackjack_utils import BlackjackRoom
 ROOMS = {}          # room_id -> BlackjackRoom
 NEXT_ROOM_NUM = 101
 
+
 async def send_json(writer, payload):
     data = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
     writer.write(data)
     await writer.drain()
+
 
 async def broadcast_room(room):
     """將房間最新牌局狀態廣播給房內所有玩家"""
@@ -19,6 +21,7 @@ async def broadcast_room(room):
             await send_json(p["writer"], state)
         except (ConnectionError, OSError):
             pass
+
 
 async def handle_client(reader, writer):
     global NEXT_ROOM_NUM
@@ -42,11 +45,17 @@ async def handle_client(reader, writer):
                 room_list = []
                 for rid, r in ROOMS.items():
                     if r.mode == "multi":
+                        if r.status == "waiting":
+                            status_text = "等待中"
+                        elif r.status == "playing":
+                            status_text = "對戰中"
+                        else:
+                            status_text = "本局結束(可加入)"
                         room_list.append({
                             "room_id": rid,
                             "host": r.players[0]["name"] if r.players else "無",
                             "count": len(r.players),
-                            "status": "等待中" if r.status == "waiting" else "對戰中"
+                            "status": status_text
                         })
                 await send_json(writer, {"type": "room_list", "rooms": room_list})
 
@@ -66,7 +75,7 @@ async def handle_client(reader, writer):
                 ROOMS[rid] = room
                 current_room = room
 
-                # 單人模式直接自動開局；多人模式先在房內等待其他玩家
+                # 單人模式直接自動開局；多人模式等待全員 ready
                 if mode == "solo":
                     room.start_round()
                 await broadcast_room(room)
@@ -79,7 +88,7 @@ async def handle_client(reader, writer):
 
                 if not room or room.mode != "multi":
                     await send_json(writer, {"type": "error", "message": f"找不到多人房號 {rid}！"})
-                elif room.status != "waiting":
+                elif room.status == "playing":
                     await send_json(writer, {"type": "error", "message": f"房間 {rid} 正在對戰中，請稍候再加入！"})
                 elif len(room.players) >= 4:
                     await send_json(writer, {"type": "error", "message": f"房間 {rid} 已滿（上限 4 人）！"})
@@ -102,11 +111,25 @@ async def handle_client(reader, writer):
                     current_room = None
                 await send_json(writer, {"type": "left"})
 
-            # 5. 房內遊戲指令 (start / hit / stand / new)
+            # 5. 房內遊戲指令 (bet / ready / start / new / hit / stand / double / surrender)
             elif current_room:
-                if action in ("start", "new"):
+                if action == "bet":
+                    err = current_room.set_bet(writer, req.get("amount"))
+                    if err:
+                        await send_json(writer, {"type": "error", "message": err})
+                    else:
+                        await broadcast_room(current_room)
+                elif action == "ready":
+                    err = current_room.toggle_ready(writer)
+                    if err:
+                        await send_json(writer, {"type": "error", "message": err})
+                    else:
+                        await broadcast_room(current_room)
+                elif action in ("start", "new"):
                     if current_room.status == "playing":
                         await send_json(writer, {"type": "error", "message": "牌局進行中，無法重新開始！"})
+                    elif current_room.mode == "multi":
+                        await send_json(writer, {"type": "error", "message": "多人模式請輸入 ready 準備完成，全員準備後會自動開局！"})
                     else:
                         current_room.start_round()
                         await broadcast_room(current_room)
@@ -118,6 +141,18 @@ async def handle_client(reader, writer):
                         await broadcast_room(current_room)
                 elif action == "stand":
                     err = current_room.stand(writer)
+                    if err:
+                        await send_json(writer, {"type": "error", "message": err})
+                    else:
+                        await broadcast_room(current_room)
+                elif action == "double":
+                    err = current_room.double_down(writer)
+                    if err:
+                        await send_json(writer, {"type": "error", "message": err})
+                    else:
+                        await broadcast_room(current_room)
+                elif action == "surrender":
+                    err = current_room.surrender(writer)
                     if err:
                         await send_json(writer, {"type": "error", "message": err})
                     else:
@@ -140,6 +175,7 @@ async def handle_client(reader, writer):
         except (ConnectionError, OSError):
             pass
 
+
 async def main():
     parser = argparse.ArgumentParser(description="Async Multiplayer Blackjack server")
     parser.add_argument("host", help="IP or hostname")
@@ -152,6 +188,7 @@ async def main():
 
     async with server:
         await server.serve_forever()
+
 
 if __name__ == "__main__":
     try:
