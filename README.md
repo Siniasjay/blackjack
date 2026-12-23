@@ -99,4 +99,3 @@
 ## 參考資料
 - Foundations of Python Network Programming
 - Python 官方文件（`asyncio` / `socket` / `threading`）
-- 老師自編講義
