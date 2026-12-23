@@ -120,7 +120,6 @@ class BlackjackClient:
         self.viewing_rules = False
 
     def listen_server(self):
-        """背景執行緒：持續接收伺服器的廣播與回應"""
         try:
             while self.running:
                 line = self.sock_file.readline()
@@ -156,7 +155,6 @@ class BlackjackClient:
             self.event.set()
 
     def join_room_menu(self):
-        """向伺服器查詢目前可加入的多人房間（支援按 r 刷新與失敗自動重整）"""
         while self.running:
             self.event.clear()
             self.send_action({"action": "list_rooms"})
@@ -202,7 +200,6 @@ class BlackjackClient:
                 self.last_error = ""
 
     def room_loop(self):
-        """在房間內的輸入互動迴圈"""
         while self.running and self.in_room:
             cmd = input("").strip().lower()
             if not self.running or not self.in_room:
