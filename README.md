@@ -23,7 +23,10 @@
 
 ## 系統架構
 
-![系統架構圖]<img width="1152" height="864" alt="Code_Generated_Image" src="https://github.com/user-attachments/assets/cc553b01-469b-4a48-85c4-e9dc95f6a9bc" />
+![系統架構圖]<img width="556" height="989" alt="image" src="https://github.com/user-attachments/assets/34305405-12a2-4ee9-9162-36242869dd50" />
+            <img width="4032" height="2268" alt="image" src="https://github.com/user-attachments/assets/167907a1-4613-4ec5-afcc-cdc30081b324" />
+
+
 
 
 
