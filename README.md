@@ -99,4 +99,4 @@
 ## 參考資料
 - Foundations of Python Network Programming
 - Python 官方文件（`asyncio` / `socket` / `threading`）
-- Pinggy 官方文件（TCP Tunnels）與老師自編講義
+- 老師自編講義
