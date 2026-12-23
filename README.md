@@ -23,7 +23,9 @@
 
 ## 系統架構
 
-![系統架構圖](./architecture.png)
+![系統架構圖]<img width="1152" height="864" alt="Code_Generated_Image" src="https://github.com/user-attachments/assets/cc553b01-469b-4a48-85c4-e9dc95f6a9bc" />
+
+
 
 - **Client（`client.py`）**：多執行緒 TCP 終端機程式，負責指令輸入、背景接收廣播與繪製牌桌。
 - **Server（`server_async.py` + `blackjack_utils.py`）**：以 `asyncio` 單執行緒事件迴圈管理多房間連線，牌局與籌碼資料直接存於記憶體，避免鎖死並確保公平性。
@@ -77,7 +79,8 @@
 
 ## 測試結果
 
-![測試結果截圖](./test_result.png)
+![測試結果截圖]<img width="810" height="398" alt="image" src="https://github.com/user-attachments/assets/dac66513-97e5-4b2f-93f1-32d1b92f8637" />
+
 
 - 完成本機單人、3 人同房對戰與 Pinggy 跨網連線實測，牌面、點數、賠率結算與破產 500 救濟皆即時同步。
 - 驗證房間列表按 `r` 刷新、非法指令攔截及玩家中途斷線自動推進回合與回收空房，運作穩定無異常。
