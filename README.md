@@ -81,6 +81,8 @@
 ## 測試結果
 
 ![測試結果截圖]<img width="1901" height="1130" alt="image" src="https://github.com/user-attachments/assets/9342eac6-8b05-4f43-be4d-719c2b8a8e5f" />
+<img width="1902" height="1120" alt="image" src="https://github.com/user-attachments/assets/42e48418-5811-4778-94b6-8d3ded0d5382" />
+
 
 
 
